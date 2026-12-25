@@ -104,6 +104,7 @@ else if(fs.length){const media=[];for(const f of fs){const title=f.name.replace(
 ((one.checked||shots.length)&&media.length?[media]:media.map(f=>[f])).forEach((g,i)=>D.songs.push({id:uid(),title:(name?name+(i?' '+(i+1):''):g[0].name.replace(/\.[^.]+$/,'')),style,type:'file',files:g}))}
 else if(name||a.value||link)D.songs.push({id:uid(),title:name||'ไม่มีชื่อ',style,type:'text',key:0,text:a.value});
 if(x)x.link=link;else D.songs.slice(before).forEach(y=>y.link=link);
+if(shots.length||[...gal.files,...file.files].some(f=>f.type.startsWith('image/'))){fitOn=true;put('fit','1')}
 await save();render()},'go');
 m.append(el('div',{className:'row'},t,st),el('div',{className:'row'},ln,btn('เปิดลิงก์',()=>{const u=ln.value.trim();if(/^https?:\/\//i.test(u))el('a',{href:jump(u),target:'_blank',rel:'noopener'}).click();else ln.focus()})));
 if(!x)m.append(el('p',{textContent:'เลือกไฟล์ (รูปภาพ, PDF, ข้อความ, ChordPro) หรือพิมพ์ด้านล่าง'}),el('div',{className:'row'},btn('เลือกจากคลังภาพ',()=>gal.click()),btn('เลือกจากไฟล์',()=>file.click())),gal,file,picked,el('label',{className:'row'},one,'รวมรูปหรือ PDF ที่เลือกเป็นเพลงเดียว'));
@@ -165,4 +166,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
