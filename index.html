@@ -42,11 +42,21 @@ function get(k){try{return localStorage[k]}catch(e){}}
 function put(k,v){try{localStorage[k]=v}catch(e){}}
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function boot(){try{const o=indexedDB.open('chordbook',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');db=await req(o);
-const v=await req(db.transaction('k').objectStore('k').get('data'));if(v)D=v}catch(e){canSave=false;alertBar('เปิดที่เก็บข้อมูลไม่ได้ ข้อมูลรอบนี้จะไม่ถูกบันทึก')}
+const v=await req(db.transaction('k').objectStore('k').get('data'));if(v)D=v;dir=await req(kv('readonly').get('dir'));navigator.storage?.persist?.()}catch(e){canSave=false;alertBar('เปิดที่เก็บข้อมูลไม่ได้ ข้อมูลรอบนี้จะไม่ถูกบันทึก')}
 if(!D.songs.length&&!get('seen'))D.songs.push({id:uid(),title:'เพลงตัวอย่าง',style:'ฝึกซ้อม',type:'text',key:0,text:'[C]นี่คือบรรทัด[Am]ตัวอย่าง\n[F]พิมพ์คอร์ดในวง[G]เล็บเหลี่ยม'});put('seen',1);render()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const alertBar=t=>$('header').append(el('div',{textContent:t}));
-async function save(){if(!canSave)return;try{await req(db.transaction('k','readwrite').objectStore('k').put(D,'data'))}catch(e){alertBar('บันทึกไม่สำเร็จ พื้นที่เครื่องอาจเต็ม')}}
+let dir,chain=Promise.resolve(),note='';
+const kv=m=>db.transaction('k',m).objectStore('k');
+const pack=async()=>JSON.stringify({songs:await Promise.all(D.songs.map(async x=>x.files?{...x,files:await Promise.all(x.files.map(toURL))}:x)),sets:D.sets});
+function autoBackup(){chain=chain.then(async()=>{if(!dir||!D.songs.length)return;
+if(await dir.queryPermission({mode:'readwrite'})!='granted'){note='รอการอนุญาต กดปุ่มสำรองอัตโนมัติ';return status()}
+const d=new Date(),day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+const w=await(await dir.getFileHandle('chordbook-backup-'+day+'.json',{create:true})).createWritable();await w.write(await pack());await w.close();
+note='สำรองล่าสุด '+d.toLocaleString('th-TH');status()}).catch(()=>{note='สำรองอัตโนมัติไม่สำเร็จ';status()})}
+function status(){const e=$('#auto');if(e)e.textContent=note||(dir?'เปิดสำรองอัตโนมัติ: '+dir.name:'ยังไม่ได้ตั้งสำรองอัตโนมัติ')}
+async function pickDir(){try{if(!dir||await dir.requestPermission({mode:'readwrite'})!='granted'){dir=await showDirectoryPicker({mode:'readwrite'});await req(kv('readwrite').put(dir,'dir'))}note='';autoBackup()}catch(e){}}
+async function save(){if(!canSave)return;try{await req(db.transaction('k','readwrite').objectStore('k').put(D,'data'));autoBackup()}catch(e){alertBar('บันทึกไม่สำเร็จ พื้นที่เครื่องอาจเต็ม')}}
 function sure(b,f){if(b.dataset.sure)return f();b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบ'}
 function render(){document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab==tab?'on':'');const m=$('#main');m.textContent='';tab=='songs'?songsPage(m):setsPage(m)}
 function songsPage(m){const list=el('div'),s=el('input',{placeholder:'ค้นหาชื่อเพลง',value:q,className:'grow',oninput:()=>{q=s.value;draw()}});
@@ -55,7 +65,9 @@ function draw(){list.textContent='';const r=D.songs.filter(x=>(!style||x.style==
 r.forEach((x,i)=>list.append(el('div',{className:'row item'},el('button',{className:'grow',onclick:()=>open(r.map(y=>y.id),i)},x.title,el('small',{textContent:x.style||'ไม่ระบุแนว'})),btn('แก้ไข',()=>form(x)))));
 if(!r.length)list.textContent='ยังไม่มีเพลง กด “เพิ่มเพลง” เพื่อเริ่ม'}
 const imp=el('input',{type:'file',accept:'.json',hidden:true,onchange:async()=>{try{const j=JSON.parse(await imp.files[0].text());for(const x of j.songs){if(x.files)x.files=await Promise.all(x.files.map(async u=>(await fetchData(u))));const i=D.songs.findIndex(y=>y.id==x.id);i<0?D.songs.push(x):D.songs[i]=x}for(const x of j.sets)if(!D.sets.some(y=>y.id==x.id))D.sets.push(x);await save();render()}catch(e){alertBar('ไฟล์สำรองอ่านไม่ได้')}}});
-m.append(el('div',{className:'row'},s,f),list,el('div',{className:'row'},btn('สำรองข้อมูล',backup),btn('กู้คืนข้อมูล',()=>imp.click()),imp));draw()}
+m.append(el('div',{className:'row'},s,f),list,el('div',{className:'row'},btn('สำรองข้อมูล',backup),btn('กู้คืนข้อมูล',()=>imp.click()),imp));
+if(window.showDirectoryPicker&&!window.claude){m.append(el('div',{className:'row'},btn('สำรองอัตโนมัติ',pickDir),btn('เปลี่ยนโฟลเดอร์',()=>{dir=null;pickDir()})),el('small',{id:'auto'}));status()}
+draw()}
 function fetchData(u){const[h,b]=u.split(','),s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]})}
 const toURL=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 async function backup(){const songs=await Promise.all(D.songs.map(async x=>x.files?{...x,files:await Promise.all(x.files.map(toURL))}:x));const data=JSON.stringify({songs,sets:D.sets}),filename='chordbook-backup.json';
@@ -140,4 +152,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
