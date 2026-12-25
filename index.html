@@ -21,6 +21,7 @@ small{opacity:.7;display:block}
 #sheet{flex:1;overflow:auto;padding:12px 14px 60vh}#sheet img,#sheet canvas{display:block;max-width:100%;margin:0 auto 8px;height:auto}
 .bar{display:flex;gap:5px;overflow-x:auto;padding:6px;border-top:1px solid var(--line);flex:none}.bar button{white-space:nowrap}
 .full .bar,.full #name{display:none}
+#quick{border-top:0;border-bottom:1px solid var(--line)}#quick:empty{display:none}.full #quick{display:flex}
 .line{min-height:1.2em;margin-bottom:.15em}.seg{display:inline-block;vertical-align:bottom;white-space:pre-wrap}
 .seg b{display:block;color:var(--ch);min-height:1.3em;padding-right:.35em;line-height:1.3}.seg span{display:block}
 #sheet{min-height:0}#sheet.fit{padding-bottom:12px}
@@ -30,7 +31,7 @@ small{opacity:.7;display:block}
 </style></head><body>
 <header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><button id="add" class="go">เพิ่มเพลง</button></div></header>
 <main id="main"></main>
-<div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div id="sheet"></div>
+<div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div class="bar" id="quick"></div><div id="sheet"></div>
 <div class="bar" id="bar"><button data-a="close">กลับ</button><button data-a="prev">ก่อนหน้า</button><button data-a="next">ถัดไป</button><button data-a="scroll">เลื่อน</button><button data-a="slow">ช้าลง</button><button data-a="fast">เร็วขึ้น</button><button data-a="down">คีย์ −</button><button data-a="up">คีย์ +</button><button data-a="fit">พอดีจอ</button><button data-a="small">ก−</button><button data-a="big">ก+</button><button data-a="full">เต็มจอ</button><button data-a="edit">แก้ไข</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -77,7 +78,7 @@ m.append(el('div',{className:'row'},n,btn('สร้างลิสต์',()=>{
 D.sets.forEach(s=>{s.ids=s.ids.filter(i=>D.songs.some(x=>x.id==i));const change=f=>{f();save();render()};
 const pick=el('select',{className:'grow',onchange:()=>change(()=>s.ids.push(pick.value))},el('option',{textContent:'เพิ่มเพลงเข้าลิสต์'}),...D.songs.map(x=>el('option',{value:x.id,textContent:x.title})));
 const del=btn('ลบลิสต์',()=>sure(del,()=>change(()=>D.sets=D.sets.filter(x=>x!=s))));
-m.append(el('h3',{textContent:s.name}),...s.ids.map((id,i)=>el('div',{className:'row item'},btn(i+1+'. '+D.songs.find(x=>x.id==id).title,()=>open(s.ids,i),'grow'),btn('↑',()=>i&&change(()=>s.ids.splice(i-1,0,...s.ids.splice(i,1)))),btn('เอาออก',()=>change(()=>s.ids.splice(i,1))))),el('div',{className:'row'},pick,del))})}
+m.append(el('h3',{textContent:s.name}),...s.ids.map((id,i)=>el('div',{className:'row item'},btn(i+1+'. '+D.songs.find(x=>x.id==id).title,()=>open(s.ids,i,true),'grow'),btn('↑',()=>i&&change(()=>s.ids.splice(i-1,0,...s.ids.splice(i,1)))),btn('เอาออก',()=>change(()=>s.ids.splice(i,1))))),el('div',{className:'row'},pick,del))})}
 function aiButton(x,file,a,m){const out=el('div'),b=btn('อ่านรูปเป็นข้อความด้วย AI',async()=>{
 const imgs=(x?x.files:[...file.files]).filter(f=>f.type.startsWith('image/'));
 if(!imgs.length){out.textContent='เลือกไฟล์รูปภาพก่อน แล้วกดปุ่มนี้อีกครั้ง';return}
@@ -117,6 +118,7 @@ const d=el('div',{className:'line'}),p=l.split(/\[([^\]]*)\]/);
 if(l.includes('[')&&/^[\s|\-*:]*$/.test(l.replace(/\[[^\]]*\]|INTRO|INTRU|INSTRU|SOLO/gi,''))){d.className='line bars';d.textContent=l.replace(/\[([^\]]*)\]/g,(_,c)=>tr(c,k));out.push(d);continue}
 for(let j=-1;j<p.length-1;j+=2){const c=j<0?'':tr(p[j],k),w=p[j+1];if(c||w)d.append(el('span',{className:'seg'},...(l.includes('[')?[el('b',{textContent:c})]:[]),el('span',{textContent:w||' '})))}out.push(d)}return out}
 async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';s.scrollTop=0;s.style.fontSize=size+'px';
+const qb=$('#quick');qb.textContent='';if(inSet){queue.forEach((id,i)=>qb.append(btn(i+1+'. '+D.songs.find(y=>y.id==id).title,()=>{pos=i;show()},i==pos?'on':'')));qb.children[pos].scrollIntoView({block:'nearest',inline:'nearest'})}
 $('#name').textContent=x.title+(x.key?' (คีย์ '+(x.key>0?'+':'')+x.key+')':'')+'  '+(pos+1)+'/'+queue.length;
 s.classList.toggle('fit',fitOn);$('[data-a=fit]').className=fitOn?'on':'';
 if(x.type=='text'){s.append(el('div',{className:'song'},...chart(x.text,x.key)));return fit()}
@@ -132,7 +134,8 @@ const ok=(n,f)=>{s.style.fontSize=f+'px';w.style.columnCount=n;return w.offsetHe
 let bf=0,bn=1;for(let n=1;n<=6;n++){let lo=11,hi=48;while(lo<=hi){const mid=lo+hi>>1;if(ok(n,mid)){if(mid>bf){bf=mid;bn=n}lo=mid+1}else hi=mid-1}}
 if(bf)ok(bn,bf);else{ok(1,14);const wide=Math.max(...[...w.children].map(l=>l.scrollWidth));w.style.columnCount=Math.max(1,Math.floor(W/(wide+28)))}}
 new ResizeObserver(()=>fit()).observe($('#sheet'));
-async function open(ids,i){queue=[...ids];pos=i;$('#view').style.display='flex';show();try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+let inSet=false;
+async function open(ids,i,fromSet=false){inSet=fromSet;queue=[...ids];pos=i;$('#view').style.display='flex';show();try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 function stop(){clearInterval(timer);timer=0;$('[data-a=scroll]').className=''}
 function play(){stop();const s=$('#sheet');let y=s.scrollTop;$('[data-a=scroll]').className='on';timer=setInterval(()=>{y+=speed*.25;s.scrollTop=y;if(y>=s.scrollHeight-s.clientHeight)stop()},50)}
 function full(on){$('#view').classList.toggle('full',on);try{on?document.documentElement.requestFullscreen().catch(()=>{}):document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
@@ -152,4 +155,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
