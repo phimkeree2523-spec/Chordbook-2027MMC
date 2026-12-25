@@ -81,13 +81,13 @@ D.sets.forEach(s=>{s.ids=s.ids.filter(i=>D.songs.some(x=>x.id==i));const change=
 const pick=el('select',{className:'grow',onchange:()=>change(()=>s.ids.push(pick.value))},el('option',{textContent:'เพิ่มเพลงเข้าลิสต์'}),...D.songs.map(x=>el('option',{value:x.id,textContent:x.title})));
 const del=btn('ลบลิสต์',()=>sure(del,()=>change(()=>D.sets=D.sets.filter(x=>x!=s))));
 m.append(el('h3',{textContent:s.name}),...s.ids.map((id,i)=>el('div',{className:'row item'},btn(i+1+'. '+D.songs.find(x=>x.id==id).title,()=>open(s.ids,i,true),'grow'),btn('↑',()=>i&&change(()=>s.ids.splice(i-1,0,...s.ids.splice(i,1)))),btn('เอาออก',()=>change(()=>s.ids.splice(i,1))))),el('div',{className:'row'},pick,del))})}
-function aiButton(x,file,a,m){const out=el('div'),b=btn('อ่านรูปเป็นข้อความด้วย AI',async()=>{
-const imgs=(x?x.files:[...file.files]).filter(f=>f.type.startsWith('image/'));
+function aiButton(x,file,a,m,gal){const out=el('div'),b=btn('อ่านรูปเป็นข้อความด้วย AI',async()=>{
+const imgs=(x?x.files:[...gal.files,...file.files]).filter(f=>f.type.startsWith('image/'));
 if(!imgs.length){out.textContent='เลือกไฟล์รูปภาพก่อน แล้วกดปุ่มนี้อีกครั้ง';return}
 b.disabled=true;out.textContent='กำลังอ่านรูป อาจใช้เวลาประมาณหนึ่งนาที';
 try{const sample=await claude.use('sample');const lim=await sample.limits();if(!lim.images){out.textContent='หน้านี้ส่งรูปให้ AI ไม่ได้';return}
 const r=await sample('ถอดแผ่นคอร์ดในรูปเป็นข้อความรูปแบบ ChordPro: ใส่คอร์ดในวงเล็บเหลี่ยม [ ] ไว้หน้าพยางค์ที่คอร์ดอยู่เหนือพอดี รวมถึงคอร์ดในท่อน INTRO และ INSTRU ถ้ามีหลายคอลัมน์ให้อ่านทีละคอลัมน์จากซ้ายไปขวา เว้นบรรทัดระหว่างท่อน ถอดเฉพาะที่เห็นในรูป อ่านไม่ออกให้ใส่ (?) ตอบเฉพาะข้อความที่ถอดได้',{images:imgs.slice(0,lim.images.maxCount),modelTier:'complex',cache:false});
-a.value=r.text;if(!a.isConnected)m.insertBefore(a,out);if(x){x.convert=true}else file.value='';
+a.value=r.text;if(!a.isConnected)m.insertBefore(a,out);if(x){x.convert=true}else{file.value=gal.value='';file.onchange()}
 out.textContent=r.truncated?'ข้อความถูกตัดกลางคัน ลองครอปรูปให้เล็กลง':'อ่านเสร็จแล้ว ตรวจคอร์ดและคำให้ถูก แล้วกด “บันทึกเพลง”'}
 catch(e){out.textContent='อ่านรูปไม่สำเร็จ กดลองใหม่ได้ ('+(e.code||'ผิดพลาด')+')'}finally{b.disabled=false}});
 m.append(el('div',{className:'row'},b),out)}
@@ -95,10 +95,10 @@ function form(x){const m=$('#main');m.textContent='';scrollTo(0,0);
 const t=el('input',{placeholder:'ชื่อเพลง',value:x?.title||'',className:'grow'}),st=el('input',{placeholder:'แนวเพลง เช่น ลูกทุ่ง ร็อก',value:x?.style||'',className:'grow'});
 const a=el('textarea',{placeholder:'วางเนื้อเพลงพร้อมคอร์ด ใช้ [C] หรือวางคอร์ดไว้บรรทัดบนก็ได้',value:x?.text||''});
 const ln=el('input',{type:'url',placeholder:'ลิงก์คอร์ด เช่น https://www.dochord.com/...',value:x?.link||'',className:'grow'});
-const file=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.txt,.cho,.chopro,.crd,.pro'}),one=el('input',{type:'checkbox'});
+const file=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.txt,.cho,.chopro,.crd,.pro',hidden:true}),gal=el('input',{type:'file',multiple:true,accept:'image/*',hidden:true}),picked=el('p'),one=el('input',{type:'checkbox'});
 const shots=[],pre=el('div',{className:'row'});
 document.onpaste=e=>{const g=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'));if(!g.length||!t.isConnected)return;e.preventDefault();for(const f of g){shots.push(f);const i=el('img',{src:URL.createObjectURL(f)});i.style.maxHeight='160px';i.style.maxWidth='100%';pre.append(i)}};
-const ok=btn('บันทึกเพลง',async()=>{ok.disabled=true;const style=st.value.trim(),name=t.value.trim(),fs=[...file.files,...shots],link=/^https?:\/\//i.test(ln.value.trim())?ln.value.trim():'',before=D.songs.length;
+const ok=btn('บันทึกเพลง',async()=>{ok.disabled=true;const style=st.value.trim(),name=t.value.trim(),fs=[...gal.files,...file.files,...shots],link=/^https?:\/\//i.test(ln.value.trim())?ln.value.trim():'',before=D.songs.length;
 if(x){x.title=name||x.title;x.style=style;if(shots.length){x.type='file';x.files=[...(x.files||[]),...shots];delete x.convert}else if(x.convert){delete x.convert;x.type='text';x.key=0;x.text=a.value}else if(x.type=='text')x.text=a.value}
 else if(fs.length){const media=[];for(const f of fs){const title=f.name.replace(/\.[^.]+$/,'');if(/^image\/|pdf$/.test(f.type))media.push(f);else D.songs.push({id:uid(),title,style,type:'text',key:0,text:await f.text()})}
 ((one.checked||shots.length)&&media.length?[media]:media.map(f=>[f])).forEach((g,i)=>D.songs.push({id:uid(),title:(name?name+(i?' '+(i+1):''):g[0].name.replace(/\.[^.]+$/,'')),style,type:'file',files:g}))}
@@ -106,9 +106,10 @@ else if(name||a.value||link)D.songs.push({id:uid(),title:name||'ไม่มี�
 if(x)x.link=link;else D.songs.slice(before).forEach(y=>y.link=link);
 await save();render()},'go');
 m.append(el('div',{className:'row'},t,st),el('div',{className:'row'},ln,btn('เปิดลิงก์',()=>{const u=ln.value.trim();if(/^https?:\/\//i.test(u))el('a',{href:jump(u),target:'_blank',rel:'noopener'}).click();else ln.focus()})));
-if(!x)m.append(el('p',{textContent:'เลือกไฟล์ (รูปภาพ, PDF, ข้อความ, ChordPro) หรือพิมพ์ด้านล่าง'}),file,el('label',{className:'row'},one,'รวมรูปหรือ PDF ที่เลือกเป็นเพลงเดียว'));
+if(!x)m.append(el('p',{textContent:'เลือกไฟล์ (รูปภาพ, PDF, ข้อความ, ChordPro) หรือพิมพ์ด้านล่าง'}),el('div',{className:'row'},btn('เลือกจากคลังภาพ',()=>gal.click()),btn('เลือกจากไฟล์',()=>file.click())),gal,file,picked,el('label',{className:'row'},one,'รวมรูปหรือ PDF ที่เลือกเป็นเพลงเดียว'));
 m.append(el('p',{textContent:'วางรูปคอร์ดที่แคปไว้ได้เลย: กด Ctrl+V (วางได้หลายรูป)'}),pre);
-if(window.claude&&(!x||x.type!='text'))aiButton(x,file,a,m);
+if(window.claude&&(!x||x.type!='text'))aiButton(x,file,a,m,gal);
+file.onchange=gal.onchange=()=>{picked.textContent=[...gal.files,...file.files].map(f=>f.name).join(', ')};
 if(!x||x.type=='text')m.append(a);
 m.append(el('div',{className:'row'},ok,btn('ยกเลิก',()=>{if(x)delete x.convert;render()})));
 if(x){const d=btn('ลบเพลง',()=>sure(d,()=>{D.songs=D.songs.filter(y=>y!=x);save();render()}));m.lastChild.append(d)}}
@@ -164,4 +165,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
