@@ -23,17 +23,21 @@ small{opacity:.7;display:block}
 .full .bar,.full #name{display:none}
 .line{min-height:1.2em;margin-bottom:.15em}.seg{display:inline-block;vertical-align:bottom;white-space:pre-wrap}
 .seg b{display:block;color:var(--ch);min-height:1.3em;padding-right:.35em;line-height:1.3}.seg span{display:block}
+#sheet{min-height:0}#sheet.fit{padding-bottom:12px}
+.fit .song{column-gap:2em;column-rule:1px solid var(--line)}.fit .line{break-inside:avoid;white-space:nowrap}.fit .seg{white-space:pre}
+.fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
+.bars{color:var(--ch);font-weight:700}
 </style></head><body>
 <header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><button id="add" class="go">เพิ่มเพลง</button></div></header>
 <main id="main"></main>
 <div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div id="sheet"></div>
-<div class="bar" id="bar"><button data-a="close">กลับ</button><button data-a="prev">ก่อนหน้า</button><button data-a="next">ถัดไป</button><button data-a="scroll">เลื่อน</button><button data-a="slow">ช้าลง</button><button data-a="fast">เร็วขึ้น</button><button data-a="down">คีย์ −</button><button data-a="up">คีย์ +</button><button data-a="small">ก−</button><button data-a="big">ก+</button><button data-a="full">เต็มจอ</button><button data-a="edit">แก้ไข</button></div></div>
+<div class="bar" id="bar"><button data-a="close">กลับ</button><button data-a="prev">ก่อนหน้า</button><button data-a="next">ถัดไป</button><button data-a="scroll">เลื่อน</button><button data-a="slow">ช้าลง</button><button data-a="fast">เร็วขึ้น</button><button data-a="down">คีย์ −</button><button data-a="up">คีย์ +</button><button data-a="fit">พอดีจอ</button><button data-a="small">ก−</button><button data-a="big">ก+</button><button data-a="full">เต็มจอ</button><button data-a="edit">แก้ไข</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const btn=(t,f,c='')=>el('button',{textContent:t,onclick:f,className:c});
-let D={songs:[],sets:[]},db,canSave=true,tab='songs',q='',style='',queue=[],pos=0,size=+get('size')||20,speed=+get('speed')||3,timer,lock,urls=[],token=0;
+let fitOn=get('fit')!=='0',D={songs:[],sets:[]},db,canSave=true,tab='songs',q='',style='',queue=[],pos=0,size=+get('size')||20,speed=+get('speed')||3,timer,lock,urls=[],token=0;
 function get(k){try{return localStorage[k]}catch(e){}}
 function put(k,v){try{localStorage[k]=v}catch(e){}}
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -62,20 +66,31 @@ D.sets.forEach(s=>{s.ids=s.ids.filter(i=>D.songs.some(x=>x.id==i));const change=
 const pick=el('select',{className:'grow',onchange:()=>change(()=>s.ids.push(pick.value))},el('option',{textContent:'เพิ่มเพลงเข้าลิสต์'}),...D.songs.map(x=>el('option',{value:x.id,textContent:x.title})));
 const del=btn('ลบลิสต์',()=>sure(del,()=>change(()=>D.sets=D.sets.filter(x=>x!=s))));
 m.append(el('h3',{textContent:s.name}),...s.ids.map((id,i)=>el('div',{className:'row item'},btn(i+1+'. '+D.songs.find(x=>x.id==id).title,()=>open(s.ids,i),'grow'),btn('↑',()=>i&&change(()=>s.ids.splice(i-1,0,...s.ids.splice(i,1)))),btn('เอาออก',()=>change(()=>s.ids.splice(i,1))))),el('div',{className:'row'},pick,del))})}
+function aiButton(x,file,a,m){const out=el('div'),b=btn('อ่านรูปเป็นข้อความด้วย AI',async()=>{
+const imgs=(x?x.files:[...file.files]).filter(f=>f.type.startsWith('image/'));
+if(!imgs.length){out.textContent='เลือกไฟล์รูปภาพก่อน แล้วกดปุ่มนี้อีกครั้ง';return}
+b.disabled=true;out.textContent='กำลังอ่านรูป อาจใช้เวลาประมาณหนึ่งนาที';
+try{const sample=await claude.use('sample');const lim=await sample.limits();if(!lim.images){out.textContent='หน้านี้ส่งรูปให้ AI ไม่ได้';return}
+const r=await sample('ถอดแผ่นคอร์ดในรูปเป็นข้อความรูปแบบ ChordPro: ใส่คอร์ดในวงเล็บเหลี่ยม [ ] ไว้หน้าพยางค์ที่คอร์ดอยู่เหนือพอดี รวมถึงคอร์ดในท่อน INTRO และ INSTRU ถ้ามีหลายคอลัมน์ให้อ่านทีละคอลัมน์จากซ้ายไปขวา เว้นบรรทัดระหว่างท่อน ถอดเฉพาะที่เห็นในรูป อ่านไม่ออกให้ใส่ (?) ตอบเฉพาะข้อความที่ถอดได้',{images:imgs.slice(0,lim.images.maxCount),modelTier:'complex',cache:false});
+a.value=r.text;if(!a.isConnected)m.insertBefore(a,out);if(x){x.convert=true}else file.value='';
+out.textContent=r.truncated?'ข้อความถูกตัดกลางคัน ลองครอปรูปให้เล็กลง':'อ่านเสร็จแล้ว ตรวจคอร์ดและคำให้ถูก แล้วกด “บันทึกเพลง”'}
+catch(e){out.textContent='อ่านรูปไม่สำเร็จ กดลองใหม่ได้ ('+(e.code||'ผิดพลาด')+')'}finally{b.disabled=false}});
+m.append(el('div',{className:'row'},b),out)}
 function form(x){const m=$('#main');m.textContent='';scrollTo(0,0);
 const t=el('input',{placeholder:'ชื่อเพลง',value:x?.title||'',className:'grow'}),st=el('input',{placeholder:'แนวเพลง เช่น ลูกทุ่ง ร็อก',value:x?.style||'',className:'grow'});
 const a=el('textarea',{placeholder:'วางเนื้อเพลงพร้อมคอร์ด ใช้ [C] หรือวางคอร์ดไว้บรรทัดบนก็ได้',value:x?.text||''});
 const file=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.txt,.cho,.chopro,.crd,.pro'}),one=el('input',{type:'checkbox'});
 const ok=btn('บันทึกเพลง',async()=>{ok.disabled=true;const style=st.value.trim(),name=t.value.trim(),fs=[...file.files];
-if(x){x.title=name||x.title;x.style=style;if(x.type=='text')x.text=a.value}
+if(x){x.title=name||x.title;x.style=style;if(x.convert){delete x.convert;x.type='text';x.key=0;x.text=a.value}else if(x.type=='text')x.text=a.value}
 else if(fs.length){const media=[];for(const f of fs){const title=f.name.replace(/\.[^.]+$/,'');if(/^image\/|pdf$/.test(f.type))media.push(f);else D.songs.push({id:uid(),title,style,type:'text',key:0,text:await f.text()})}
 (one.checked&&media.length?[media]:media.map(f=>[f])).forEach((g,i)=>D.songs.push({id:uid(),title:(name?name+(i?' '+(i+1):''):g[0].name.replace(/\.[^.]+$/,'')),style,type:'file',files:g}))}
 else if(name||a.value)D.songs.push({id:uid(),title:name||'ไม่มีชื่อ',style,type:'text',key:0,text:a.value});
 await save();render()},'go');
 m.append(el('div',{className:'row'},t,st));
 if(!x)m.append(el('p',{textContent:'เลือกไฟล์ (รูปภาพ, PDF, ข้อความ, ChordPro) หรือพิมพ์ด้านล่าง'}),file,el('label',{className:'row'},one,'รวมรูปหรือ PDF ที่เลือกเป็นเพลงเดียว'));
+if(window.claude&&(!x||x.type!='text'))aiButton(x,file,a,m);
 if(!x||x.type=='text')m.append(a);
-m.append(el('div',{className:'row'},ok,btn('ยกเลิก',render)));
+m.append(el('div',{className:'row'},ok,btn('ยกเลิก',()=>{if(x)delete x.convert;render()})));
 if(x){const d=btn('ลบเพลง',()=>sure(d,()=>{D.songs=D.songs.filter(y=>y!=x);save();render()}));m.lastChild.append(d)}}
 const N=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'],alt={Db:1,'D#':3,Gb:6,'G#':8,'A#':10};
 const tr=(c,k)=>k?c.replace(/[A-G][#b]?/g,n=>{const i=N.indexOf(n)>=0?N.indexOf(n):alt[n];return i==null?n:N[(i+k+120)%12]}):c;
@@ -87,14 +102,24 @@ let out='',last=0;for(const m of c.matchAll(/\S+/g)){const p=m.index<col?at[m.in
 function chart(text,k){const L=text.replace(/\r/g,'').split('\n'),out=[];
 for(let i=0;i<L.length;i++){let l=L[i];if(chordLine(l)){const n=L[i+1];if(n&&n.trim()&&!chordLine(n)&&!n.includes('[')){l=merge(l,n);i++}else l=l.trim().split(/\s+/).map(c=>'['+c+']  ').join('')}
 const d=el('div',{className:'line'}),p=l.split(/\[([^\]]*)\]/);
+if(l.includes('[')&&/^[\s|\-*:]*$/.test(l.replace(/\[[^\]]*\]|INTRO|INTRU|INSTRU|SOLO/gi,''))){d.className='line bars';d.textContent=l.replace(/\[([^\]]*)\]/g,(_,c)=>tr(c,k));out.push(d);continue}
 for(let j=-1;j<p.length-1;j+=2){const c=j<0?'':tr(p[j],k),w=p[j+1];if(c||w)d.append(el('span',{className:'seg'},...(l.includes('[')?[el('b',{textContent:c})]:[]),el('span',{textContent:w||' '})))}out.push(d)}return out}
 async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';s.scrollTop=0;s.style.fontSize=size+'px';
 $('#name').textContent=x.title+(x.key?' (คีย์ '+(x.key>0?'+':'')+x.key+')':'')+'  '+(pos+1)+'/'+queue.length;
-if(x.type=='text')return s.append(...chart(x.text,x.key));
+s.classList.toggle('fit',fitOn);$('[data-a=fit]').className=fitOn?'on':'';
+if(x.type=='text'){s.append(el('div',{className:'song'},...chart(x.text,x.key)));return fit()}
 const z=size/20*100+'%';
-for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
-else{const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let p=1;p<=pdf.numPages&&mine==token;p++){const g=await pdf.getPage(p),v=g.getViewport({scale:2}),c=el('canvas',{width:v.width,height:v.height});c.style.cssText='width:'+z+';max-width:none';await g.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(mine==token)s.append(c)}}}
+for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
+else{const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let p=1;p<=pdf.numPages&&mine==token;p++){const g=await pdf.getPage(p),v=g.getViewport({scale:2}),c=el('canvas',{width:v.width,height:v.height});c.style.cssText='width:'+z+';max-width:none';await g.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(mine==token){s.append(c);fit()}}}}
 catch(e){s.append(el('p',{textContent:'เปิดไฟล์นี้ไม่ได้ ลองนำเข้าใหม่เป็นรูปหรือ PDF'}))}}}
+function fit(){const s=$('#sheet');if(!fitOn||!s.clientHeight)return;const W=s.clientWidth-28,H=s.clientHeight-24,w=s.querySelector('.song');
+if(!w){const m=[...s.querySelectorAll('img,canvas')];if(!m.length)return;const ratio=e=>(e.naturalWidth||e.width)/(e.naturalHeight||e.height)||1;let best=0;
+for(let n=1;n<=m.length;n++){let row=0,tall=0,h=0;const cw=Math.floor(W/n)-4;m.forEach((e,i)=>{tall=Math.max(tall,cw/ratio(e));if(i%n==n-1||i==m.length-1){h+=tall;tall=0}});const z=cw*Math.min(1,H/h);if(z>best)best=z}
+m.forEach(e=>e.style.cssText='width:'+Math.floor(best)+'px;max-width:100%');return}
+const ok=(n,f)=>{s.style.fontSize=f+'px';w.style.columnCount=n;return w.offsetHeight<=H&&[...w.children].every(l=>l.scrollWidth<=l.clientWidth+1)};
+let bf=0,bn=1;for(let n=1;n<=6;n++){let lo=11,hi=48;while(lo<=hi){const mid=lo+hi>>1;if(ok(n,mid)){if(mid>bf){bf=mid;bn=n}lo=mid+1}else hi=mid-1}}
+if(bf)ok(bn,bf);else{ok(1,14);const wide=Math.max(...[...w.children].map(l=>l.scrollWidth));w.style.columnCount=Math.max(1,Math.floor(W/(wide+28)))}}
+new ResizeObserver(()=>fit()).observe($('#sheet'));
 async function open(ids,i){queue=[...ids];pos=i;$('#view').style.display='flex';show();try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 function stop(){clearInterval(timer);timer=0;$('[data-a=scroll]').className=''}
 function play(){stop();const s=$('#sheet');let y=s.scrollTop;$('[data-a=scroll]').className='on';timer=setInterval(()=>{y+=speed*.25;s.scrollTop=y;if(y>=s.scrollHeight-s.clientHeight)stop()},50)}
@@ -105,7 +130,8 @@ if(a=='prev'&&pos){pos--;show()}if(a=='next'&&pos<queue.length-1){pos++;show()}
 if(a=='scroll')timer?stop():play();
 if(a=='slow'||a=='fast'){speed=Math.max(1,Math.min(15,speed+(a=='fast'?1:-1)));put('speed',speed);if(timer)play()}
 if((a=='up'||a=='down')&&x.type=='text'){x.key=(x.key+(a=='up'?1:-1))%12;save();show()}
-if(a=='small'||a=='big'){size=Math.max(14,Math.min(48,size+(a=='big'?2:-2)));put('size',size);show()}
+if(a=='fit'){fitOn=!fitOn;put('fit',fitOn?'1':'0');show()}
+if(a=='small'||a=='big'){fitOn=false;put('fit','0');size=Math.max(14,Math.min(48,size+(a=='big'?2:-2)));put('size',size);show()}
 if(a=='full')full(true);
 if(a=='edit'){stop();token++;full(false);$('#view').style.display='none';form(x)}};
 $('#sheet').onclick=()=>{if($('#view').classList.contains('full'))full(false)};
@@ -114,4 +140,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
