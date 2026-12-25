@@ -27,12 +27,13 @@ small{opacity:.7;display:block}
 #sheet{min-height:0}#sheet.fit{padding-bottom:12px}
 .fit .song{column-gap:2em;column-rule:1px solid var(--line)}.fit .line{break-inside:avoid;white-space:nowrap}.fit .seg{white-space:pre}
 .fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
+.lk{display:inline-block;padding:8px 12px;min-height:44px;border-radius:8px;text-decoration:none;white-space:nowrap;flex:none}.lk[hidden]{display:none}
 .bars{color:var(--ch);font-weight:700}
 </style></head><body>
 <header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><button id="add" class="go">เพิ่มเพลง</button></div></header>
 <main id="main"></main>
 <div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div class="bar" id="quick"></div><div id="sheet"></div>
-<div class="bar" id="bar"><button data-a="close">กลับ</button><button data-a="prev">ก่อนหน้า</button><button data-a="next">ถัดไป</button><button data-a="scroll">เลื่อน</button><button data-a="slow">ช้าลง</button><button data-a="fast">เร็วขึ้น</button><button data-a="down">คีย์ −</button><button data-a="up">คีย์ +</button><button data-a="fit">พอดีจอ</button><button data-a="small">ก−</button><button data-a="big">ก+</button><button data-a="full">เต็มจอ</button><button data-a="edit">แก้ไข</button></div></div>
+<div class="bar" id="bar"><button data-a="close">กลับ</button><a data-a="link" class="go lk" target="_blank" rel="noopener">เปิดลิงก์คอร์ด</a><button data-a="prev">ก่อนหน้า</button><button data-a="next">ถัดไป</button><button data-a="scroll">เลื่อน</button><button data-a="slow">ช้าลง</button><button data-a="fast">เร็วขึ้น</button><button data-a="down">คีย์ −</button><button data-a="up">คีย์ +</button><button data-a="fit">พอดีจอ</button><button data-a="small">ก−</button><button data-a="big">ก+</button><button data-a="full">เต็มจอ</button><button data-a="edit">แก้ไข</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script>
@@ -59,7 +60,7 @@ function status(){const e=$('#auto');if(e)e.textContent=note||(dir?'เปิด
 async function pickDir(){try{if(!dir||await dir.requestPermission({mode:'readwrite'})!='granted'){dir=await showDirectoryPicker({mode:'readwrite'});await req(kv('readwrite').put(dir,'dir'))}note='';autoBackup()}catch(e){}}
 async function save(){if(!canSave)return;try{await req(db.transaction('k','readwrite').objectStore('k').put(D,'data'));autoBackup()}catch(e){alertBar('บันทึกไม่สำเร็จ พื้นที่เครื่องอาจเต็ม')}}
 function sure(b,f){if(b.dataset.sure)return f();b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบ'}
-function render(){document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab==tab?'on':'');const m=$('#main');m.textContent='';tab=='songs'?songsPage(m):setsPage(m)}
+function render(){document.onpaste=null;document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab==tab?'on':'');const m=$('#main');m.textContent='';tab=='songs'?songsPage(m):setsPage(m)}
 function songsPage(m){const list=el('div'),s=el('input',{placeholder:'ค้นหาชื่อเพลง',value:q,className:'grow',oninput:()=>{q=s.value;draw()}});
 const f=el('select',{onchange:()=>{style=f.value;draw()}},el('option',{value:'',textContent:'ทุกแนว'}),...[...new Set(D.songs.map(x=>x.style).filter(Boolean))].map(x=>el('option',{value:x,textContent:x})));f.value=style;style=f.value;
 function draw(){list.textContent='';const r=D.songs.filter(x=>(!style||x.style==style)&&x.title.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>a.title.localeCompare(b.title,'th'));
@@ -73,8 +74,9 @@ function fetchData(u){const[h,b]=u.split(','),s=atob(b),a=new Uint8Array(s.lengt
 const toURL=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 async function backup(){const songs=await Promise.all(D.songs.map(async x=>x.files?{...x,files:await Promise.all(x.files.map(toURL))}:x));const data=JSON.stringify({songs,sets:D.sets}),filename='chordbook-backup.json';
 try{if(window.claude&&claude.use){const d=await claude.use('downloads');if(d)await d.save({filename,data});else alertBar('หน้านี้ดาวน์โหลดไฟล์ไม่ได้')}else el('a',{href:URL.createObjectURL(new Blob([data])),download:filename}).click()}catch(e){alertBar('ยังไม่ได้บันทึกไฟล์สำรอง')}}
+const jump=u=>/dochord\.com/i.test(u)&&!u.includes('#')?u+'#:~:text=INTRO':u;
 function setsPage(m){const n=el('input',{placeholder:'ชื่อลิสต์ เช่น งานคืนวันเสาร์',className:'grow'});
-m.append(el('div',{className:'row'},n,btn('สร้างลิสต์',()=>{if(!n.value.trim())return;D.sets.push({id:uid(),name:n.value.trim(),ids:[]});save();render()},'go')));
+m.append(el('div',{className:'row'},n,btn('สร้างลิสต์',()=>{D.sets.push({id:uid(),name:n.value.trim()||'ลิสต์ '+(D.sets.length+1),ids:[]});save();render()},'go')));
 D.sets.forEach(s=>{s.ids=s.ids.filter(i=>D.songs.some(x=>x.id==i));const change=f=>{f();save();render()};
 const pick=el('select',{className:'grow',onchange:()=>change(()=>s.ids.push(pick.value))},el('option',{textContent:'เพิ่มเพลงเข้าลิสต์'}),...D.songs.map(x=>el('option',{value:x.id,textContent:x.title})));
 const del=btn('ลบลิสต์',()=>sure(del,()=>change(()=>D.sets=D.sets.filter(x=>x!=s))));
@@ -92,15 +94,20 @@ m.append(el('div',{className:'row'},b),out)}
 function form(x){const m=$('#main');m.textContent='';scrollTo(0,0);
 const t=el('input',{placeholder:'ชื่อเพลง',value:x?.title||'',className:'grow'}),st=el('input',{placeholder:'แนวเพลง เช่น ลูกทุ่ง ร็อก',value:x?.style||'',className:'grow'});
 const a=el('textarea',{placeholder:'วางเนื้อเพลงพร้อมคอร์ด ใช้ [C] หรือวางคอร์ดไว้บรรทัดบนก็ได้',value:x?.text||''});
+const ln=el('input',{type:'url',placeholder:'ลิงก์คอร์ด เช่น https://www.dochord.com/...',value:x?.link||'',className:'grow'});
 const file=el('input',{type:'file',multiple:true,accept:'image/*,.pdf,.txt,.cho,.chopro,.crd,.pro'}),one=el('input',{type:'checkbox'});
-const ok=btn('บันทึกเพลง',async()=>{ok.disabled=true;const style=st.value.trim(),name=t.value.trim(),fs=[...file.files];
-if(x){x.title=name||x.title;x.style=style;if(x.convert){delete x.convert;x.type='text';x.key=0;x.text=a.value}else if(x.type=='text')x.text=a.value}
+const shots=[],pre=el('div',{className:'row'});
+document.onpaste=e=>{const g=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'));if(!g.length||!t.isConnected)return;e.preventDefault();for(const f of g){shots.push(f);const i=el('img',{src:URL.createObjectURL(f)});i.style.maxHeight='160px';i.style.maxWidth='100%';pre.append(i)}};
+const ok=btn('บันทึกเพลง',async()=>{ok.disabled=true;const style=st.value.trim(),name=t.value.trim(),fs=[...file.files,...shots],link=/^https?:\/\//i.test(ln.value.trim())?ln.value.trim():'',before=D.songs.length;
+if(x){x.title=name||x.title;x.style=style;if(shots.length){x.type='file';x.files=[...(x.files||[]),...shots];delete x.convert}else if(x.convert){delete x.convert;x.type='text';x.key=0;x.text=a.value}else if(x.type=='text')x.text=a.value}
 else if(fs.length){const media=[];for(const f of fs){const title=f.name.replace(/\.[^.]+$/,'');if(/^image\/|pdf$/.test(f.type))media.push(f);else D.songs.push({id:uid(),title,style,type:'text',key:0,text:await f.text()})}
-(one.checked&&media.length?[media]:media.map(f=>[f])).forEach((g,i)=>D.songs.push({id:uid(),title:(name?name+(i?' '+(i+1):''):g[0].name.replace(/\.[^.]+$/,'')),style,type:'file',files:g}))}
-else if(name||a.value)D.songs.push({id:uid(),title:name||'ไม่มีชื่อ',style,type:'text',key:0,text:a.value});
+((one.checked||shots.length)&&media.length?[media]:media.map(f=>[f])).forEach((g,i)=>D.songs.push({id:uid(),title:(name?name+(i?' '+(i+1):''):g[0].name.replace(/\.[^.]+$/,'')),style,type:'file',files:g}))}
+else if(name||a.value||link)D.songs.push({id:uid(),title:name||'ไม่มีชื่อ',style,type:'text',key:0,text:a.value});
+if(x)x.link=link;else D.songs.slice(before).forEach(y=>y.link=link);
 await save();render()},'go');
-m.append(el('div',{className:'row'},t,st));
+m.append(el('div',{className:'row'},t,st),el('div',{className:'row'},ln,btn('เปิดลิงก์',()=>{const u=ln.value.trim();if(/^https?:\/\//i.test(u))el('a',{href:jump(u),target:'_blank',rel:'noopener'}).click();else ln.focus()})));
 if(!x)m.append(el('p',{textContent:'เลือกไฟล์ (รูปภาพ, PDF, ข้อความ, ChordPro) หรือพิมพ์ด้านล่าง'}),file,el('label',{className:'row'},one,'รวมรูปหรือ PDF ที่เลือกเป็นเพลงเดียว'));
+m.append(el('p',{textContent:'วางรูปคอร์ดที่แคปไว้ได้เลย: กด Ctrl+V (วางได้หลายรูป)'}),pre);
 if(window.claude&&(!x||x.type!='text'))aiButton(x,file,a,m);
 if(!x||x.type=='text')m.append(a);
 m.append(el('div',{className:'row'},ok,btn('ยกเลิก',()=>{if(x)delete x.convert;render()})));
@@ -120,7 +127,9 @@ for(let j=-1;j<p.length-1;j+=2){const c=j<0?'':tr(p[j],k),w=p[j+1];if(c||w)d.app
 async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';s.scrollTop=0;s.style.fontSize=size+'px';
 const qb=$('#quick');qb.textContent='';if(inSet){queue.forEach((id,i)=>qb.append(btn(i+1+'. '+D.songs.find(y=>y.id==id).title,()=>{pos=i;show()},i==pos?'on':'')));qb.children[pos].scrollIntoView({block:'nearest',inline:'nearest'})}
 $('#name').textContent=x.title+(x.key?' (คีย์ '+(x.key>0?'+':'')+x.key+')':'')+'  '+(pos+1)+'/'+queue.length;
+const lk=$('[data-a=link]');lk.hidden=!x.link;if(x.link)lk.href=jump(x.link);else lk.removeAttribute('href');
 s.classList.toggle('fit',fitOn);$('[data-a=fit]').className=fitOn?'on':'';
+if(x.link&&x.type=='text'&&!x.text){s.append(el('p',{},el('a',{href:jump(x.link),target:'_blank',rel:'noopener',textContent:'เปิดลิงก์คอร์ด',className:'go lk'})),el('p',{textContent:x.link}));return}
 if(x.type=='text'){s.append(el('div',{className:'song'},...chart(x.text,x.key)));return fit()}
 const z=size/20*100+'%';
 for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
@@ -155,4 +164,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
