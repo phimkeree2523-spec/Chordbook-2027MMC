@@ -26,7 +26,7 @@ small{opacity:.7;display:block}
 .seg b{display:block;color:var(--ch);min-height:1.3em;padding-right:.35em;line-height:1.3}.seg span{display:block}
 #sheet{min-height:0}#sheet.fit{padding-bottom:12px}
 .fit .song{column-gap:2em;column-rule:1px solid var(--line)}.fit .line{break-inside:avoid;white-space:nowrap}.fit .seg{white-space:pre}
-.fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
+.fit canvas{outline:1px solid #ccc;outline-offset:-1px}.fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
 .lk{display:inline-block;padding:8px 12px;min-height:44px;border-radius:8px;text-decoration:none;white-space:nowrap;flex:none}.lk[hidden]{display:none}
 .bars{color:var(--ch);font-weight:700}
 header{position:sticky;top:env(safe-area-inset-top,0);background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
@@ -138,6 +138,15 @@ for(let i=0;i<L.length;i++){let l=L[i];if(chordLine(l)){const n=L[i+1];if(n&&n.t
 const d=el('div',{className:'line'}),p=l.split(/\[([^\]]*)\]/);
 if(l.includes('[')&&/^[\s|\-*:]*$/.test(l.replace(/\[[^\]]*\]|INTRO|INTRU|INSTRU|SOLO/gi,''))){d.className='line bars';d.textContent=l.replace(/\[([^\]]*)\]/g,(_,c)=>tr(c,k));out.push(d);continue}
 for(let j=-1;j<p.length-1;j+=2){const c=j<0?'':tr(p[j],k),w=p[j+1];if(c||w)d.append(el('span',{className:'seg'},...(l.includes('[')?[el('b',{textContent:c})]:[]),el('span',{textContent:w||' '})))}out.push(d)}return out}
+async function slice(f){const bm=await createImageBitmap(f),k=Math.min(1,3000/Math.max(bm.width,bm.height)),W=Math.round(bm.width*k),H=Math.round(bm.height*k);
+const c=el('canvas',{width:W,height:H}),g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(bm,0,0,W,H);bm.close();
+const p=g.getImageData(0,0,W,H).data,cols=new Uint32Array(W),rows=new Uint32Array(H);let ink=0;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(p[i]*.3+p[i+1]*.59+p[i+2]*.11<170){cols[x]++;rows[y]++;ink++}}
+if(!ink||ink>W*H*.3)return[c];
+const parts=[];let a=-1,z=0;for(let x=0;x<W;x++){if(cols[x]<2)continue;if(a<0)a=x;else if(x-z>W*.02&&z-a>W*.08){parts.push([a,z]);a=x}z=x}parts.push([a,z]);
+const top=Math.max(0,rows.findIndex(n=>n>1)-8);let bot=H-1;while(bot>top&&rows[bot]<2)bot--;
+const h=Math.min(H,bot+9)-top,w=Math.max(...parts.map(([l,r])=>r-l))+24;
+return parts.map(([l,r])=>{const n=el('canvas',{width:w,height:h}),t=n.getContext('2d');t.fillStyle='#fff';t.fillRect(0,0,w,h);t.drawImage(c,l,top,r-l+1,h,(w-(r-l))/2,0,r-l+1,h);return n})}
 async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';s.scrollTop=0;s.style.fontSize=size+'px';
 const qb=$('#quick');qb.textContent='';if(inSet){queue.forEach((id,i)=>qb.append(btn(i+1+'. '+D.songs.find(y=>y.id==id).title,()=>{pos=i;show()},i==pos?'on':'')));qb.children[pos].scrollIntoView({block:'nearest',inline:'nearest'})}
 $('#name').textContent=x.title+(x.key?' (คีย์ '+(x.key>0?'+':'')+x.key+')':'')+'  '+(pos+1)+'/'+queue.length;
@@ -146,7 +155,8 @@ s.classList.toggle('fit',fitOn);$('[data-a=fit]').className=fitOn?'x on':'x';
 if(x.link&&x.type=='text'&&!x.text){s.append(el('p',{},el('a',{href:jump(x.link),target:'_blank',rel:'noopener',textContent:'เปิดลิงก์คอร์ด',className:'go lk'})),el('p',{textContent:x.link}));return}
 if(x.type=='text'){s.append(el('div',{className:'song'},...chart(x.text,x.key)));return fit()}
 const z=size/20*100+'%';
-for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
+for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')&&fitOn){const parts=await slice(f);if(mine==token){s.append(...parts);fit()}}
+else if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
 else{const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let p=1;p<=pdf.numPages&&mine==token;p++){const g=await pdf.getPage(p),v=g.getViewport({scale:2}),c=el('canvas',{width:v.width,height:v.height});c.style.cssText='width:'+z+';max-width:none';await g.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(mine==token){s.append(c);fit()}}}}
 catch(e){s.append(el('p',{textContent:'เปิดไฟล์นี้ไม่ได้ ลองนำเข้าใหม่เป็นรูปหรือ PDF'}))}}}
 function fit(){const s=$('#sheet');if(!fitOn||!s.clientHeight)return;const W=s.clientWidth-28,H=s.clientHeight-24,w=s.querySelector('.song');
@@ -179,5 +189,4 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
 
