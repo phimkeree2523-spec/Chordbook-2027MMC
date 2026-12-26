@@ -26,7 +26,7 @@ small{opacity:.7;display:block}
 .seg b{display:block;color:var(--ch);min-height:1.3em;padding-right:.35em;line-height:1.3}.seg span{display:block}
 #sheet{min-height:0}#sheet.fit{padding-bottom:12px}
 .fit .song{column-gap:2em;column-rule:1px solid var(--line)}.fit .line{break-inside:avoid;white-space:nowrap}.fit .seg{white-space:pre}
-.fit canvas{outline:1px solid #ccc;outline-offset:-1px}.fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
+.fit img,.fit canvas{display:inline-block!important;vertical-align:top;margin:0!important}
 .lk{display:inline-block;padding:8px 12px;min-height:44px;border-radius:8px;text-decoration:none;white-space:nowrap;flex:none}.lk[hidden]{display:none}
 .bars{color:var(--ch);font-weight:700}
 header{position:sticky;top:env(safe-area-inset-top,0);background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
@@ -38,7 +38,7 @@ h2{font-size:1rem;margin:18px 0 4px}.empty{text-align:center;padding:40px 0}
 #bar{flex-wrap:wrap;overflow:visible}#bar>*{flex:1;text-align:center;padding-inline:6px}#bar [data-a=next]{flex:2}
 #bar .x{display:none;flex:1 0 30%}#bar.open .x{display:block}#bar .x[hidden]{display:none}
 </style></head><body>
-<header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><button id="add" class="go">เพิ่มเพลง</button></div></header>
+<header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><small>รุ่น 2</small><button id="add" class="go">เพิ่มเพลง</button></div></header>
 <main id="main"></main>
 <div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div class="bar" id="quick"></div><div id="sheet"></div>
 <div class="bar" id="bar"><button data-a="close">‹ กลับ</button><button data-a="prev">⏮ ก่อน</button><button data-a="next" class="go">ถัดไป ⏭</button><button data-a="scroll">▼ เลื่อน</button><button data-a="full">⛶ เต็มจอ</button><button data-a="more">⋯ เพิ่มเติม</button><a data-a="link" class="x lk" target="_blank" rel="noopener">เปิดลิงก์คอร์ด</a><button data-a="slow" class="x">ช้าลง</button><button data-a="fast" class="x">เร็วขึ้น</button><button data-a="fit" class="x">พอดีจอ</button><button data-a="down" class="x">คีย์ −</button><button data-a="up" class="x">คีย์ +</button><button data-a="edit" class="x">✎ แก้ไข</button><button data-a="small" class="x">ก−</button><button data-a="big" class="x">ก+</button></div></div>
@@ -138,16 +138,23 @@ for(let i=0;i<L.length;i++){let l=L[i];if(chordLine(l)){const n=L[i+1];if(n&&n.t
 const d=el('div',{className:'line'}),p=l.split(/\[([^\]]*)\]/);
 if(l.includes('[')&&/^[\s|\-*:]*$/.test(l.replace(/\[[^\]]*\]|INTRO|INTRU|INSTRU|SOLO/gi,''))){d.className='line bars';d.textContent=l.replace(/\[([^\]]*)\]/g,(_,c)=>tr(c,k));out.push(d);continue}
 for(let j=-1;j<p.length-1;j+=2){const c=j<0?'':tr(p[j],k),w=p[j+1];if(c||w)d.append(el('span',{className:'seg'},...(l.includes('[')?[el('b',{textContent:c})]:[]),el('span',{textContent:w||' '})))}out.push(d)}return out}
-async function slice(f){const bm=await createImageBitmap(f),k=Math.min(1,3000/Math.max(bm.width,bm.height)),W=Math.round(bm.width*k),H=Math.round(bm.height*k);
-const c=el('canvas',{width:W,height:H}),g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(bm,0,0,W,H);bm.close();
-const p=g.getImageData(0,0,W,H).data,cols=new Uint32Array(W),rows=new Uint32Array(H);let ink=0;
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;if(p[i]*.3+p[i+1]*.59+p[i+2]*.11<170){cols[x]++;rows[y]++;ink++}}
-if(!ink||ink>W*H*.3)return[c];
-const parts=[];let a=-1,z=0;for(let x=0;x<W;x++){if(cols[x]<2)continue;if(a<0)a=x;else if(x-z>W*.02&&z-a>W*.08){parts.push([a,z]);a=x}z=x}parts.push([a,z]);
-const top=Math.max(0,rows.findIndex(n=>n>1)-8);let bot=H-1;while(bot>top&&rows[bot]<2)bot--;
-const h=Math.min(H,bot+9)-top,w=Math.max(...parts.map(([l,r])=>r-l))+24;
-return parts.map(([l,r])=>{const n=el('canvas',{width:w,height:h}),t=n.getContext('2d');t.fillStyle='#fff';t.fillRect(0,0,w,h);t.drawImage(c,l,top,r-l+1,h,(w-(r-l))/2,0,r-l+1,h);return n})}
-async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';s.scrollTop=0;s.style.fontSize=size+'px';
+// ภาพแคปยาวจากมือถือ: ตัดขอบว่าง แล้วแบ่งเป็นคอลัมน์ตรงช่องว่างระหว่างบรรทัด
+let splits=[];
+function scan(img){const W=img.naturalWidth,H=img.naturalHeight,c=el('canvas',{width:W,height:H}),g=c.getContext('2d');g.drawImage(img,0,0);
+const d=g.getImageData(0,0,W,H).data,lum=i=>d[i]*.3+d[i+1]*.59+d[i+2]*.11,sm=[];for(let i=0;i<d.length;i+=4*997)sm.push(lum(i));const bg=sm.sort((a,b)=>a-b)[sm.length>>1];
+let x0=W,x1=0;const rows=[];for(let y=0;y<H;y++){let n=0,a=W,b=0;for(let x=0;x<W;x++)if(Math.abs(lum((y*W+x)*4)-bg)>70){n++;if(x<a)a=x;b=x}
+if(n&&n<W*.7){x0=Math.min(x0,a);x1=Math.max(x1,b);const r=rows[rows.length-1];if(r&&y-r[1]<=1)r[1]=y+1;else rows.push([y,y+1])}}
+if(!rows.length)return;x0=Math.max(0,x0-8);x1=Math.min(W,x1+9);return{c,rows,x0,w:x1-x0,bg}}
+// แบ่งบรรทัดเป็น k คอลัมน์ ให้สูงใกล้กัน และเลือกตัดที่ช่องว่างกว้าง (ระหว่างท่อน) ก่อน
+function cut(rows,k){const n=rows.length,gap=i=>rows[i][0]-rows[i-1][1],gs=rows.slice(1).map((r,i)=>gap(i+1)).sort((a,b)=>a-b),big=gs[gs.length>>1]||1,ideal=(rows[n-1][1]-rows[0][0])/k;
+const best=[[0,[]]];for(let j=1;j<=k;j++){const next=[];for(let e=j;e<=n;e++)for(let s=j-1;s<e;s++){const p=j==1?(s?null:best[0]):best[s];if(!p)continue;
+const h=rows[e-1][1]-rows[s][0],cost=p[0]+((h-ideal)/ideal)**2+(s?.12*Math.max(0,1-gap(s)/(big*3))**2:0);if(!next[e]||cost<next[e][0])next[e]=[cost,[...p[1],[rows[s][0],rows[e-1][1]]]]}
+best.length=0;next.forEach((v,i)=>best[i]=v)}return best[n]?.[1]}
+function plan(m){const s=$('#sheet'),W=s.clientWidth-28,H=s.clientHeight-24;let out,top=0;
+for(let k=1;k<=Math.min(6,m.rows.length);k++){const p=cut(m.rows,k);if(!p)continue;const tall=Math.max(...p.map(a=>a[1]-a[0]))+12,z=Math.min((W/k-4)/m.w,H/tall);if(z>top*1.05){top=z;out=p}}return out}
+const slices=(m,p)=>p.map(([a,b])=>{const h=Math.max(...p.map(q=>q[1]-q[0]))+12,c=el('canvas',{width:m.w,height:h}),g=c.getContext('2d'),y=Math.max(0,a-6),n=Math.min(m.c.height,b+6)-y;
+g.fillStyle='rgb('+[m.bg,m.bg,m.bg]+')';g.fillRect(0,0,m.w,h);g.drawImage(m.c,m.x0,y,m.w,n,0,0,m.w,n);return c});
+async function show(){const x=D.songs.find(y=>y.id==queue[pos]),s=$('#sheet'),mine=++token;stop();urls.forEach(URL.revokeObjectURL);urls=[];s.textContent='';splits=[];s.scrollTop=0;s.style.fontSize=size+'px';
 const qb=$('#quick');qb.textContent='';if(inSet){queue.forEach((id,i)=>qb.append(btn(i+1+'. '+D.songs.find(y=>y.id==id).title,()=>{pos=i;show()},i==pos?'on':'')));qb.children[pos].scrollIntoView({block:'nearest',inline:'nearest'})}
 $('#name').textContent=x.title+(x.key?' (คีย์ '+(x.key>0?'+':'')+x.key+')':'')+'  '+(pos+1)+'/'+queue.length;
 const lk=$('[data-a=link]');lk.hidden=!x.link;if(x.link)lk.href=jump(x.link);else lk.removeAttribute('href');
@@ -155,8 +162,7 @@ s.classList.toggle('fit',fitOn);$('[data-a=fit]').className=fitOn?'x on':'x';
 if(x.link&&x.type=='text'&&!x.text){s.append(el('p',{},el('a',{href:jump(x.link),target:'_blank',rel:'noopener',textContent:'เปิดลิงก์คอร์ด',className:'go lk'})),el('p',{textContent:x.link}));return}
 if(x.type=='text'){s.append(el('div',{className:'song'},...chart(x.text,x.key)));return fit()}
 const z=size/20*100+'%';
-for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')&&fitOn){const parts=await slice(f);if(mine==token){s.append(...parts);fit()}}
-else if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';s.append(i)}
+for(const f of x.files){if(mine!=token)return;try{if(f.type.startsWith('image')){const u=URL.createObjectURL(f);urls.push(u);const i=el('img',{src:u,onload:()=>fit()});i.style.cssText='width:'+z+';max-width:none';if(fitOn){await i.decode();if(mine!=token)return;const m=i.naturalHeight>i.naturalWidth*2&&scan(i),p=m&&plan(m);if(p){splits.push([m,JSON.stringify(p)]);s.append(...slices(m,p));fit();continue}}s.append(i)}
 else{const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let p=1;p<=pdf.numPages&&mine==token;p++){const g=await pdf.getPage(p),v=g.getViewport({scale:2}),c=el('canvas',{width:v.width,height:v.height});c.style.cssText='width:'+z+';max-width:none';await g.render({canvasContext:c.getContext('2d'),viewport:v}).promise;if(mine==token){s.append(c);fit()}}}}
 catch(e){s.append(el('p',{textContent:'เปิดไฟล์นี้ไม่ได้ ลองนำเข้าใหม่เป็นรูปหรือ PDF'}))}}}
 function fit(){const s=$('#sheet');if(!fitOn||!s.clientHeight)return;const W=s.clientWidth-28,H=s.clientHeight-24,w=s.querySelector('.song');
@@ -166,7 +172,7 @@ m.forEach(e=>e.style.cssText='width:'+Math.floor(best)+'px;max-width:100%');retu
 const ok=(n,f)=>{s.style.fontSize=f+'px';w.style.columnCount=n;return w.offsetHeight<=H&&[...w.children].every(l=>l.scrollWidth<=l.clientWidth+1)};
 let bf=0,bn=1;for(let n=1;n<=6;n++){let lo=11,hi=48;while(lo<=hi){const mid=lo+hi>>1;if(ok(n,mid)){if(mid>bf){bf=mid;bn=n}lo=mid+1}else hi=mid-1}}
 if(bf)ok(bn,bf);else{ok(1,14);const wide=Math.max(...[...w.children].map(l=>l.scrollWidth));w.style.columnCount=Math.max(1,Math.floor(W/(wide+28)))}}
-new ResizeObserver(()=>fit()).observe($('#sheet'));
+new ResizeObserver(()=>splits.some(([m,p])=>JSON.stringify(plan(m))!=p)?show():fit()).observe($('#sheet'));
 let inSet=false;
 async function open(ids,i,fromSet=false){inSet=fromSet;queue=[...ids];pos=i;$('#view').style.display='flex';show();try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
 function stop(){clearInterval(timer);timer=0;$('[data-a=scroll]').className=''}
@@ -189,6 +195,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
-
-
