@@ -38,7 +38,7 @@ h2{font-size:1rem;margin:18px 0 4px}.empty{text-align:center;padding:40px 0}
 #bar{flex-wrap:wrap;overflow:visible}#bar>*{flex:1;text-align:center;padding-inline:6px}#bar [data-a=next]{flex:2}
 #bar .x{display:none;flex:1 0 30%}#bar.open .x{display:block}#bar .x[hidden]{display:none}
 </style></head><body>
-<header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><small>รุ่น 4</small><button id="add" class="go">เพิ่มเพลง</button></div></header>
+<header><div class="row"><button data-tab="songs" class="on">เพลง</button><button data-tab="sets">ลิสต์เล่น</button><span class="grow"></span><small>รุ่น 5</small><button id="add" class="go">เพิ่มเพลง</button></div></header>
 <main id="main"></main>
 <div id="view"><div id="name" style="padding:4px 14px;font-weight:700"></div><div class="bar" id="quick"></div><div id="sheet"></div>
 <div class="bar" id="bar"><button data-a="close">‹ กลับ</button><button data-a="prev">⏮ ก่อน</button><button data-a="next" class="go">ถัดไป ⏭</button><button data-a="scroll">▼ เลื่อน</button><button data-a="full">⛶ เต็มจอ</button><button data-a="more">⋯ เพิ่มเติม</button><a data-a="link" class="x lk" target="_blank" rel="noopener">เปิดลิงก์คอร์ด</a><button data-a="slow" class="x">ช้าลง</button><button data-a="fast" class="x">เร็วขึ้น</button><button data-a="fit" class="x">พอดีจอ</button><button data-a="down" class="x">คีย์ −</button><button data-a="up" class="x">คีย์ +</button><button data-a="edit" class="x">✎ แก้ไข</button><button data-a="small" class="x">ก−</button><button data-a="big" class="x">ก+</button></div></div>
@@ -67,11 +67,12 @@ const w=await(await dir.getFileHandle('chordbook-backup-'+day+'.json',{create:tr
 note='สำรองล่าสุด '+d.toLocaleString('th-TH');status()}).catch(()=>{note='สำรองอัตโนมัติไม่สำเร็จ';status()})}
 function status(){const e=$('#auto');if(e)e.textContent=note||(dir?'เปิดสำรองอัตโนมัติ: '+dir.name:'ยังไม่ได้ตั้งสำรองอัตโนมัติ')}
 async function pickDir(){try{if(!dir||await dir.requestPermission({mode:'readwrite'})!='granted'){dir=await showDirectoryPicker({mode:'readwrite'});await req(kv('readwrite').put(dir,'dir'))}note='';autoBackup()}catch(e){}}
-async function save(){if(!canSave)return;try{const t=db.transaction('k','readwrite').objectStore('k'),old=await req(t.get('data'));let more=0;
+function toast(t){const d=el('div',{textContent:t});d.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:200;padding:12px;border-radius:10px;background:#14213d;color:#fff;text-align:center';document.body.append(d);setTimeout(()=>d.remove(),6000)}
+async function save(){if(!canSave)return toast('ไม่ได้บันทึก: เบราว์เซอร์นี้เปิดที่เก็บข้อมูลไม่ได้');try{const t=db.transaction('k','readwrite').objectStore('k'),old=await req(t.get('data'));let more=0;
 // หน้าต่างอื่นอาจเพิ่มเพลงไว้: รวมเข้ามาก่อน ไม่เขียนทับ
 if(old)for(const k of['songs','sets'])for(const x of old[k])if(!base.has(x.id)&&!D[k].some(y=>y.id==x.id)){D[k].push(x);more++}
 for(const x of D.sets)x.ids=x.ids.filter(i=>D.songs.some(y=>y.id==i));
-base=new Set(ids(D));await req(t.put(D,'data'));if(more)render();autoBackup()}catch(e){alertBar('บันทึกไม่สำเร็จ พื้นที่เครื่องอาจเต็ม')}}
+base=new Set(ids(D));await req(t.put(D,'data'));if(more)render();autoBackup();toast('บันทึกแล้ว ✓ มี '+D.songs.length+' เพลง')}catch(e){toast('บันทึกไม่สำเร็จ: '+e?.name+' '+e?.message)}}
 function sure(b,f){if(b.dataset.sure)return f();b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อลบ'}
 function render(){document.onpaste=null;document.querySelectorAll('[data-tab]').forEach(b=>b.className=b.dataset.tab==tab?'on':'');const m=$('#main');m.textContent='';tab=='songs'?songsPage(m):setsPage(m)}
 function songsPage(m){const list=el('div'),s=el('input',{placeholder:'ค้นหาชื่อเพลง',value:q,className:'grow',oninput:()=>{q=s.value;draw()}});
@@ -86,7 +87,7 @@ draw()}
 function fetchData(u){const[h,b]=u.split(','),s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:h.slice(5).split(';')[0]})}
 const toURL=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 async function backup(){const songs=await Promise.all(D.songs.map(async x=>x.files?{...x,files:await Promise.all(x.files.map(toURL))}:x));const data=JSON.stringify({songs,sets:D.sets}),filename='chordbook-backup.json';
-try{if(window.claude&&claude.use){const d=await claude.use('downloads');if(d)await d.save({filename,data});else alertBar('หน้านี้ดาวน์โหลดไฟล์ไม่ได้')}else el('a',{href:URL.createObjectURL(new Blob([data])),download:filename}).click()}catch(e){alertBar('ยังไม่ได้บันทึกไฟล์สำรอง')}}
+try{if(window.claude&&claude.use){const d=await claude.use('downloads');if(d){await d.save({filename,data});toast('สำรองข้อมูลแล้ว ✓')}else toast('สำรองไม่ได้ในหน้านี้ ลองเปิดลิงก์ใน Chrome')}else el('a',{href:URL.createObjectURL(new Blob([data])),download:filename}).click()}catch(e){toast('สำรองไม่สำเร็จ: '+(e?.code||e?.name))}}
 const jump=u=>/dochord\.com/i.test(u)&&!u.includes('#')?u+'#:~:text=INTRO':u;
 function setsPage(m){const n=el('input',{placeholder:'ชื่อลิสต์ เช่น งานคืนวันเสาร์',className:'grow'});
 m.append(el('div',{className:'row'},n,btn('สร้างลิสต์',()=>{D.sets.push({id:uid(),name:n.value.trim()||'ลิสต์ '+(D.sets.length+1),ids:[]});save();render()},'go')));
@@ -210,4 +211,3 @@ $('#add').onclick=()=>form();
 if('serviceWorker'in navigator&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script></body></html>
-
